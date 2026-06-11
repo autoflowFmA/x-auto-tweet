@@ -197,6 +197,15 @@ async function main() {
 }
 
 main().catch((err) => {
+  const code = err.code ?? err.status ?? err.data?.status;
+  const title = err.data?.title ?? "";
+
+  if (code === 402 || title === "CreditsDepleted") {
+    console.warn("\n[SKIP] X APIクレジット残量不足 (402 CreditsDepleted)。今回の実行をスキップします。");
+    console.warn("X Developer Portal でクレジット残量を確認してください。");
+    process.exit(0);
+  }
+
   console.error("\n[ERROR]", err.message);
   if (err.data) {
     console.error("詳細:", JSON.stringify(err.data, null, 2));
