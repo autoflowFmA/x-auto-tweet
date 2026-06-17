@@ -2,25 +2,25 @@ require("dotenv").config({ path: require("path").resolve(__dirname, "../.env") }
 
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const { TwitterApi } = require("twitter-api-v2");
-const { getSystemPrompt, getUserPrompt } = require("./prompt");
-
-// X アカウントの一時的な文字数制限に合わせて調整（通常時は200〜280）
-const TWEET_MIN = 100;
-const TWEET_MAX = 155;
+const { pickTemplate, getSystemPrompt, getUserPrompt } = require("./prompt");
 
 async function generateTweet() {
+  const template = pickTemplate();
+  console.log(`使用テンプレート: ${template.id}（${template.name}）`);
+  console.log(`文字数範囲: ${template.min}〜${template.max}字`);
+
   const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY);
   const model = genAI.getGenerativeModel({
     model: "gemini-2.5-flash",
-    systemInstruction: getSystemPrompt(),
+    systemInstruction: getSystemPrompt(template),
   });
 
   const MAX_RETRIES = 3;
   for (let i = 1; i <= MAX_RETRIES; i++) {
-    const result = await model.generateContent(getUserPrompt());
+    const result = await model.generateContent(getUserPrompt(template));
     const text = result.response.text().trim();
 
-    if (text.length >= TWEET_MIN && text.length <= TWEET_MAX) {
+    if (text.length >= template.min && text.length <= template.max) {
       return text;
     }
     console.log(`  リトライ ${i}/${MAX_RETRIES}：${text.length}字（範囲外）`);
