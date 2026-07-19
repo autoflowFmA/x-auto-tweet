@@ -13,9 +13,15 @@ async function generateTweet() {
   const model = genAI.getGenerativeModel({
     model: "gemini-2.5-flash",
     systemInstruction: getSystemPrompt(template),
+    generationConfig: {
+      // thinking モードを無効化してシンプルな出力のみを得る
+      thinkingConfig: { thinkingBudget: 0 },
+    },
   });
 
-  const MAX_RETRIES = 3;
+  const MAX_RETRIES = 5;
+  let bestCandidate = null;
+
   for (let i = 1; i <= MAX_RETRIES; i++) {
     const result = await model.generateContent(getUserPrompt(template));
     const text = result.response.text().trim();
@@ -24,6 +30,18 @@ async function generateTweet() {
       return text;
     }
     console.log(`  リトライ ${i}/${MAX_RETRIES}：${text.length}字（範囲外）`);
+
+    // min 以上の候補のうち最も短いもの（max に近いもの）を保存
+    if (text.length >= template.min && (bestCandidate === null || text.length < bestCandidate.length)) {
+      bestCandidate = text;
+    }
+  }
+
+  // フォールバック: min 以上の最短候補を max 字で切り詰めて使用
+  if (bestCandidate !== null) {
+    const truncated = bestCandidate.slice(0, template.max);
+    console.log(`  フォールバック: ${bestCandidate.length}字 → ${truncated.length}字に切り詰め`);
+    return truncated;
   }
 
   throw new Error(`${MAX_RETRIES}回試みましたが、適切な文字数のツイートを生成できませんでした`);
@@ -68,6 +86,13 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error("\n[ERROR]", err.message);
+  const message = err.message ?? "";
+
+  if (message.includes("適切な文字数のツイートを生成できませんでした")) {
+    console.warn("\n[SKIP] ツイート生成に失敗しました。今回の実行をスキップします。");
+    process.exit(0);
+  }
+
+  console.error("\n[ERROR]", message);
   process.exit(1);
 });
