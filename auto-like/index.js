@@ -206,6 +206,11 @@ main().catch((err) => {
     process.exit(0);
   }
 
+  if (code === 503) {
+    console.warn("\n[SKIP] X API が一時的に利用不可 (503 Service Unavailable)。今回の実行をスキップします。");
+    process.exit(0);
+  }
+
   console.error("\n[ERROR]", err.message);
   if (err.data) {
     console.error("詳細:", JSON.stringify(err.data, null, 2));
